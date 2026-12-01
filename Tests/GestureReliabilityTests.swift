@@ -92,6 +92,44 @@ workspaceNotifications.post(name: NSWorkspace.didActivateApplicationNotification
 checkReliability(reliabilityMonitor.currentStrokeID == completedID, "动作完成后的应用切换不改写已完成会话")
 reliabilityMonitor.stop()
 
+// A window-scoped command can override a global system command for the same stroke.
+private let scopedApp = "test.startingApplication"
+reliabilityPreferences.editingBundleID = scopedApp
+var scopedDraft = CustomActionDraft()
+scopedDraft.name = "命令面板"
+scopedDraft.shortcut = KeyboardShortcut.standard(for: .find)
+scopedDraft.directions = [.right]
+checkReliability(reliabilityPreferences.saveCustomAction(scopedDraft) == nil, "保存应用专属快捷键手势")
+private let scopedRequest = GestureTargetRequest(pid: fixtureGestureTarget.pid, bundleIdentifier: scopedApp) {
+    fixtureGestureTarget
+}
+private var startingRequest = scopedRequest
+private var scopedLookup: ((GestureTarget?) -> Void)?
+private var routedActions: [ScopedGestureAction] = []
+private let scopedMonitor = GestureMonitor(preferences: reliabilityPreferences, frontmostApplication: { .current },
+    captureTarget: { _ in startingRequest }, lookupTarget: { _, completion in scopedLookup = completion; return nil },
+    workspaceNotifications: gestureTestNotifications)
+scopedMonitor.onRecognized = { action, _ in routedActions.append(action) }
+reliabilityPreferences.editingBundleID = ""
+_ = scopedMonitor.sendTrailEvent(.rightMouseDown, x: 100)
+startingRequest = reliabilityRequest
+_ = scopedMonitor.sendTrailEvent(.rightMouseDragged, x: 220)
+_ = scopedMonitor.sendTrailEvent(.rightMouseUp, x: 220)
+drainTrailQueue()
+checkReliability(scopedLookup != nil && routedActions.isEmpty, "跨应用拖动仍等待起点专属快捷键的窗口")
+let expectedCustom = reliabilityPreferences.customAction(for: [.right], bundleID: scopedApp)!
+reliabilityPreferences.profiles.removeValue(forKey: scopedApp)
+scopedLookup?(fixtureGestureTarget)
+checkReliability(routedActions == [.custom(expectedCustom)], "异步窗口解析沿用松开时匹配的专属命令")
+scopedLookup = nil
+_ = scopedMonitor.sendTrailEvent(.rightMouseDown, x: 100)
+_ = scopedMonitor.sendTrailEvent(.rightMouseDragged, x: 220)
+_ = scopedMonitor.sendTrailEvent(.rightMouseUp, x: 220)
+drainTrailQueue()
+checkReliability(scopedLookup == nil && routedActions.last == .builtIn(.showDesktop),
+                 "在其他应用绘制相同手势时，沿用全局系统操作")
+scopedMonitor.stop()
+
 // Check foreground changes even if the workspace notification has not arrived yet.
 reliabilityPreferences.clearGesture(for: .showDesktop)
 _ = reliabilityPreferences.bind([.right], to: .closeTab)

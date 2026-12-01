@@ -72,10 +72,10 @@ extension GestureMonitor {
     }
 
     fileprivate func testTrailLifecycle() {
-        var recognized: [[Direction]] = []
-        onRecognized = { [weak self] directions, _ in
+        var recognized: [ScopedGestureAction] = []
+        onRecognized = { [weak self] action, _ in
             expectTrail(self?.overlay.isHiddenForTest == true, "执行桌面动作前已清除轨迹并隐藏浮层")
-            recognized.append(directions)
+            recognized.append(action)
         }
 
         // A delayed drawing block from a cancelled stroke cannot paint a new one.
@@ -139,7 +139,7 @@ extension GestureMonitor {
         expectTrail(!overlay.hasNoLabelForTest, "再次停顿后显示新的匹配提示")
         _ = sendTrailEvent(.rightMouseUp, x: 260)
         drainTrailQueue()
-        expectTrail(recognized == [[.right]], "正常松开只执行一次识别动作")
+        expectTrail(recognized == [.builtIn(.showDesktop)], "正常松开只执行一次识别动作")
         RunLoop.main.run(until: Date().addingTimeInterval(0.25))
         expectTrail(overlay.isEmptyForTest && previewTimer == nil, "松开后清除提示，延迟任务不会重新显示")
 
@@ -200,8 +200,8 @@ extension GestureMonitor {
         cancel()
 
         let callback = onRecognized
-        onRecognized = { [weak self] directions, pid in
-            callback?(directions, pid)
+        onRecognized = { [weak self] action, target in
+            callback?(action, target)
             self?.cancel()
         }
         _ = sendTrailEvent(.rightMouseDown, x: 100)
@@ -220,6 +220,7 @@ defer { trailDefaults.removePersistentDomain(forName: trailSuite) }
 let trailPreferences = Preferences(defaults: trailDefaults)
 trailPreferences.enabled = true
 trailPreferences.showTrail = true
+_ = trailPreferences.bind([.right], to: .showDesktop)
 TrailOverlay().testImmediateHide()
 // CI may have no foreground app. Keep the fixture independent of the runner's desktop.
 private var trailPhysicalButtonPressed = true

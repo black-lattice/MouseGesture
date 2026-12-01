@@ -2,8 +2,13 @@ import AppKit
 import ApplicationServices
 import Combine
 
+enum SettingsPage {
+    case gestures, mouseButtons, general
+}
+
 final class AppState: ObservableObject {
     let preferences: Preferences
+    @Published var settingsPage: SettingsPage = .gestures
     lazy var monitor = GestureMonitor(preferences: preferences)
     @Published var trusted: Bool
     @Published var running = false
@@ -63,7 +68,7 @@ final class AppState: ObservableObject {
         monitor.mouseButtons.onClick = { [weak self] button, shortcut, pid in
             self?.lastResult = ActionExecutor.send(shortcut, title: button.title, targetPID: pid)
         }
-        monitor.onRecognized = { [weak self] directions, target in
+        monitor.onRecognized = { [weak self] action, target in
             guard let self, self.preferences.enabled,
                   self.gestureRecordingAction == nil, self.customDraft == nil else { return }
             let strokeID = self.monitor.currentStrokeID
@@ -74,16 +79,14 @@ final class AppState: ObservableObject {
             }
             Task { @MainActor [weak self] in
                 guard let self, isCurrent() else { return }
-                let needsWindow = self.preferences.customAction(for: directions, bundleID: target.bundleIdentifier) != nil
-                    || self.preferences.action(for: directions, bundleID: target.bundleIdentifier).requiresTargetWindow
-                guard self.monitor.beginExecution(targetPID: needsWindow ? target.pid : nil) else { return }
+                guard self.monitor.beginExecution(targetPID: action.requiresTargetWindow ? target.pid : nil) else { return }
                 defer { self.monitor.finishExecution(strokeID: strokeID) }
                 let result: String
-                if let custom = self.preferences.customAction(for: directions, bundleID: target.bundleIdentifier) {
+                switch action {
+                case .custom(let custom):
                     result = await ActionExecutor.execute(custom, target: target, isCurrent: isCurrent)
-                } else {
-                    result = await ActionExecutor.execute(self.preferences.action(for: directions, bundleID: target.bundleIdentifier),
-                                                          preferences: self.preferences, target: target,
+                case .builtIn(let builtIn):
+                    result = await ActionExecutor.execute(builtIn, preferences: self.preferences, target: target,
                                                           isCurrent: isCurrent)
                 }
                 if isCurrent() { self.lastResult = result }
@@ -163,6 +166,17 @@ final class AppState: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(section)") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    func editProfile(for bundleID: String?) {
+        let id = bundleID ?? ""
+        guard preferences.editingBundleID != id else { return }
+        monitor.cancel()
+        if !id.isEmpty, preferences.profiles[id] == nil {
+            preferences.profiles[id] = ApplicationProfile()
+        }
+        preferences.editingBundleID = id
+        resetCustomDrafts()
     }
 
     func recordGesture(_ action: GestureAction) {

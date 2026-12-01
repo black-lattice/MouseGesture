@@ -141,6 +141,16 @@ final class Preferences: ObservableObject {
         bindings.removeAll { $0.action == action }
     }
 
+    func clearGesture(pattern: String) {
+        guard !pattern.isEmpty else { return }
+        var profile = editingProfile
+        profile.bindings.removeAll { $0.pattern == pattern }
+        for index in profile.customActions.indices where profile.customActions[index].pattern == pattern {
+            profile.customActions[index].pattern = ""
+        }
+        editingProfile = profile
+    }
+
     func action(for directions: [Direction]) -> GestureAction {
         let pattern = directions.map(\.rawValue).joined()
         return bindings.first { $0.pattern == pattern }?.action ?? .none
@@ -194,7 +204,7 @@ final class Preferences: ObservableObject {
     }
 
     func shortcut(for action: GestureAction) -> KeyboardShortcut? {
-        shortcuts[action.rawValue] ?? .standard(for: action)
+        shortcut(for: action, bundleID: editingBundleID)
     }
 
     func excludes(_ bundleID: String?) -> Bool {

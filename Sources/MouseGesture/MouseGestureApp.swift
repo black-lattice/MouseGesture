@@ -95,6 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if let bundleID, bundleID != Preferences.domain {
             let excluded = state.preferences.excludes(bundleID)
             let name = current?.localizedName ?? bundleID
+            let configure = menu.addItem(withTitle: "配置“\(name)”的手势",
+                                         action: #selector(configureApplication(_:)), keyEquivalent: "")
+            configure.target = self
+            configure.representedObject = bundleID
             let exclude = menu.addItem(withTitle: "\(excluded ? "启用" : "停用")“\(name)”的手势",
                                        action: #selector(toggleExcluded(_:)), keyEquivalent: "")
             exclude.target = self
@@ -113,6 +117,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard let id = sender.representedObject as? String else { return }
         state.monitor.cancel()
         state.preferences.setExcluded(id, excluded: !state.preferences.excludes(id))
+    }
+
+    @objc private func configureApplication(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        state.editProfile(for: id)
+        state.settingsPage = .gestures
+        showSettings()
     }
 
     @objc private func showReference(_ sender: NSMenuItem) {

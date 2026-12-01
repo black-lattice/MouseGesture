@@ -38,47 +38,80 @@ struct ApplicationProfileView: View {
     @ObservedObject var state: AppState
     @ObservedObject var preferences: Preferences
     @State private var confirmDelete = false
+    @State private var runningIDs: [String] = []
 
     var body: some View {
-        Section("配置范围") {
+        Section("应用范围") {
             HStack {
-                Picker("编辑配置", selection: Binding(get: { preferences.editingBundleID }, set: { id in
-                    state.resetCustomDrafts()
-                    state.monitor.cancel()
-                    preferences.editingBundleID = id
-                    state.resetCustomDrafts()
+                Picker("编辑范围", selection: Binding(get: { preferences.editingBundleID }, set: { id in
+                    state.editProfile(for: id.isEmpty ? nil : id)
                 })) {
                     Text("全局配置").tag("")
-                    ForEach(preferences.profiles.keys.sorted(), id: \.self) { id in
+                    ForEach(preferences.profiles.keys.sorted(by: appNameOrder), id: \.self) { id in
                         Text(ApplicationIdentity.name(id)).tag(id)
                     }
                 }
-                Button("添加应用") {
-                    state.stopRecording()
-                    if let id = ApplicationIdentity.choose() {
-                        if preferences.profiles[id] == nil { preferences.profiles[id] = ApplicationProfile() }
-                        preferences.editingBundleID = id
-                        state.resetCustomDrafts()
+                Menu("添加应用") {
+                    if !runningIDs.isEmpty {
+                        Section("正在运行") {
+                            ForEach(runningIDs, id: \.self) { id in
+                                Button(ApplicationIdentity.name(id)) { state.editProfile(for: id) }
+                            }
+                        }
                     }
-                }
+                    Button("选择其他应用…") {
+                        state.stopRecording()
+                        if let id = ApplicationIdentity.choose() { state.editProfile(for: id) }
+                    }
+                }.fixedSize()
                 if !preferences.editingBundleID.isEmpty {
-                    Button("删除专属配置", role: .destructive) { confirmDelete = true }
+                    Button(role: .destructive) { confirmDelete = true } label: {
+                        Image(systemName: "trash")
+                    }
+                    .accessibilityLabel("删除专属配置").help("删除此应用的专属配置")
                 }
             }
-            Text(preferences.editingBundleID.isEmpty
-                 ? "全局配置适用于所有未设置专属绑定的应用。"
-                 : "下方只编辑此应用的专属绑定；相同手势优先使用专属操作，其他手势沿用全局配置。清除专属手势后恢复全局绑定。")
-                .font(.callout).foregroundStyle(.secondary)
+            if preferences.excludes(preferences.editingBundleID) {
+                HStack {
+                    Label("此应用已停用手势和鼠标按键绑定。", systemImage: "pause.circle")
+                    Spacer()
+                    Button("在此应用中启用") {
+                        preferences.setExcluded(preferences.editingBundleID, excluded: false)
+                    }
+                }
+            } else {
+                Text(preferences.editingBundleID.isEmpty
+                     ? "全局绑定适用于所有应用。添加应用后，可以为它单独指定动作。"
+                     : "在此应用窗口内开始绘制时，优先使用专属绑定，其余手势沿用全局配置。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .onAppear { updateRunningApps() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            updateRunningApps()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            updateRunningApps()
         }
         .alert("删除此应用的专属配置？", isPresented: $confirmDelete) {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) {
-                state.stopRecording()
-                preferences.profiles.removeValue(forKey: preferences.editingBundleID)
-                preferences.editingBundleID = ""
-                state.resetCustomDrafts()
+                let id = preferences.editingBundleID
+                state.editProfile(for: nil)
+                preferences.profiles.removeValue(forKey: id)
             }
         } message: { Text("该应用将恢复使用全局配置。") }
+    }
+
+    private func appNameOrder(_ lhs: String, _ rhs: String) -> Bool {
+        ApplicationIdentity.name(lhs).localizedStandardCompare(ApplicationIdentity.name(rhs)) == .orderedAscending
+    }
+
+    private func updateRunningApps() {
+        let ids = NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+            .compactMap(\.bundleIdentifier)
+        runningIDs = Set(ids).sorted(by: appNameOrder)
     }
 }
 

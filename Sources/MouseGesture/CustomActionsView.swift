@@ -187,6 +187,11 @@ private struct CustomActionEditorView: View {
             if let error = draft.gestureError ?? (draft.directions.isEmpty ? nil : validationError) {
                 Label(error, systemImage: "exclamationmark.circle").font(.callout).foregroundStyle(.red)
             }
+            if !preferences.editingBundleID.isEmpty, !draft.directions.isEmpty,
+               let global = preferences.effectiveGestureRules(for: nil, matching: draft.directions.map(\.rawValue).joined()).first {
+                Text("保存后，此手势将在当前应用中使用此快捷键，覆盖全局“\(global.title)”。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             Label(saveHint, systemImage: canSave ? "checkmark.circle" : "pencil.circle")
                 .font(.caption).foregroundStyle(canSave ? Color.teal : Color.secondary)
         }

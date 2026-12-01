@@ -1,16 +1,10 @@
 import SwiftUI
-import GestureCore
 
 struct GestureReferenceView: View {
     @ObservedObject var preferences: Preferences
     let bundleID: String?
-    private var rows: [(String, String, String)] {
-        let profile = preferences.resolvedProfile(for: bundleID)
-        var result = profile.bindings.filter { $0.action.isAvailable(in: bundleID) }.map {
-            ($0.pattern, $0.arrows, $0.action.title)
-        }
-        result += profile.customActions.filter { !$0.pattern.isEmpty }.map { ($0.pattern, $0.arrows, $0.name) }
-        return result.sorted { $0.0 < $1.0 }
+    private var rows: [EffectiveGestureRule] {
+        preferences.effectiveGestureRules(for: bundleID).filter { bundleID == nil || $0.action.isAvailable(in: bundleID) }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -26,10 +20,14 @@ struct GestureReferenceView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     if rows.isEmpty { Text("尚未配置可用手势，请在设置中录制。").foregroundStyle(.secondary) }
-                    ForEach(rows, id: \.0) { row in
+                    ForEach(rows) { row in
                         HStack {
-                            Text(row.1).font(.system(.body, design: .monospaced)).frame(width: 110, alignment: .leading)
-                            Text(row.2).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(row.arrows).font(.system(.body, design: .monospaced)).frame(width: 110, alignment: .leading)
+                            Text(row.title).frame(maxWidth: .infinity, alignment: .leading)
+                            if bundleID != nil {
+                                Text(row.isApplicationSpecific ? "应用专属" : "沿用全局")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     Divider()

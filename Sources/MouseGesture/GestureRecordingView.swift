@@ -37,6 +37,11 @@ struct GestureRecordingView: View {
                 Text(candidate.map { "识别结果：" + $0.map(\.arrow).joined(separator: " ") } ?? "等待绘制 · Esc 取消")
                     .font(.callout)
             }
+            if error == nil, let candidate, !preferences.editingBundleID.isEmpty,
+               let global = preferences.effectiveGestureRules(for: nil, matching: candidate.map(\.rawValue).joined()).first {
+                Text("保存后，此手势将在当前应用中执行“\(action.title)”，覆盖全局“\(global.title)”。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             HStack {
                 Button("取消") { onFinish() }
                 Spacer()

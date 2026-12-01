@@ -93,4 +93,41 @@ checkConfiguration(remappedImport.replacement.profiles?["test.editor"]?.mouseBin
 configurationReload.editingBundleID = ""
 checkConfiguration(configurationReload.mouseBinding(for: .forward, bundleID: "test.editor").buttonNumber == 3,
                    "应用侧键始终使用最新全局物理编号")
+// Effective rules pair each gesture with the action and scope that will execute.
+configuration.editingBundleID = ""
+var globalDraft = CustomActionDraft()
+globalDraft.name = "全局自定义"
+globalDraft.shortcut = configuredCopy
+globalDraft.directions = [.down]
+checkConfiguration(configuration.saveCustomAction(globalDraft) == nil, "保存全局自定义手势")
+configuration.shortcuts[GestureAction.spotlight.rawValue] = configuredPaste
+configuration.editingBundleID = "test.rules"
+checkConfiguration(configuration.shortcut(for: .spotlight) == configuredPaste, "编辑应用时显示实际继承的快捷键")
+checkConfiguration(configuration.bind([.down], to: .undo), "本地内置操作覆盖全局自定义手势")
+checkConfiguration(configuration.saveCustomAction(configuredDraft) == nil, "本地自定义操作覆盖全局内置手势")
+let effectiveRules = configuration.effectiveGestureRules(for: "test.rules")
+let builtInRule = effectiveRules.first { $0.pattern == "D" }
+let customRule = effectiveRules.first { $0.pattern == "U" }
+let inheritedRule = effectiveRules.first { $0.pattern == "L" }
+checkConfiguration(builtInRule?.action == .builtIn(.undo) && builtInRule?.globalTitle == globalDraft.name
+    && builtInRule?.isApplicationSpecific == true, "专属内置规则标明被覆盖的全局自定义功能")
+checkConfiguration(customRule?.title == configuredDraft.name && customRule?.globalTitle == GestureAction.showDesktop.title
+    && customRule?.isApplicationSpecific == true, "专属自定义规则标明被覆盖的全局内置功能")
+checkConfiguration(inheritedRule?.action == .builtIn(.goBack) && inheritedRule?.isApplicationSpecific == false
+    && inheritedRule?.globalTitle == nil, "未覆盖的全局规则标记为继承")
+checkConfiguration(effectiveRules.count == 3 && effectiveRules.allSatisfy { rule in
+    let directions = rule.pattern.compactMap { Direction(rawValue: String($0)) }
+    return configuration.scopedAction(for: directions, bundleID: "test.rules") == rule.action
+}, "每个可用手势只显示一条，与实际执行动作一致")
+configuration.bindings.append(GestureBinding(pattern: "DR", action: .undo))
+configuration.clearGesture(pattern: "D")
+checkConfiguration(configuration.customAction(for: [.down], bundleID: "test.rules")?.id == globalDraft.id
+    && configuration.action(for: [.down, .right], bundleID: "test.rules") == .undo,
+    "恢复单条手势保留旧配置中同一功能的其他手势")
+configuration.clearGesture(pattern: "U")
+let restoredRules = Preferences(defaults: configurationDefaults)
+checkConfiguration(restoredRules.action(for: [.up], bundleID: "test.rules") == .showDesktop
+    && restoredRules.profiles["test.rules"]?.customActions.first?.shortcut == configuredCopy
+    && restoredRules.profiles["test.rules"]?.customActions.first?.pattern == "",
+    "恢复全局保留专属自定义功能的快捷键并在重启后生效")
 print("应用配置、导入导出与外观持久化测试通过：\(configurationChecks) 项")

@@ -20,9 +20,9 @@ A live trail follows your gesture, and pausing shows the matching action. Releas
 
 ### Settings
 
-Check listener status, choose the gesture drawing button, manage global or per-app configurations, and assign shortcuts to the middle and side buttons.
+Gesture settings show the actions available in the selected app and which ones it inherits from the global configuration.
 
-<img src="docs/screenshots/settings.png" alt="MouseGesture settings: listener status, drawing button, configuration scope, and mouse buttons" width="840">
+<img src="docs/screenshots/settings.png" alt="Safari gesture settings showing app-specific actions and gestures inherited from the global configuration" width="840">
 
 ## Features
 
@@ -61,7 +61,7 @@ macOS may block builds without Apple notarization. After verifying the source, a
 
 ## Record your first gesture
 
-1. Search for an action, such as Show Desktop, in the action and gesture list (功能、快捷键与手势).
+1. Open the Gestures (手势) settings page, choose Record or Edit Gestures (录制或编辑手势), and search for an action such as Show Desktop.
 2. Choose Record Gesture (录制手势) on that row and draw in the recording area while holding the drawing button.
 3. Release to preview the result, then choose Save Gesture (保存手势). If the path conflicts with another binding, draw another path or clear the original binding first.
 4. Return to a window you normally use, draw the same path while holding the drawing button, and release to perform the action.
@@ -80,7 +80,11 @@ Built-in action shortcuts are read-only. Create a custom action if you need a di
 
 ### Per-app configuration
 
-Select the global configuration in Configuration Scope (配置范围), or choose Add App (添加应用) and select an `.app`. An app-specific gesture takes priority over a global binding with the same path; other paths use the global configuration. Side buttons can also be configured separately, with Restore Global Binding (恢复全局绑定) to resume inheritance.
+To make **← go back in Safari and undo elsewhere**, first select the global configuration and record a left stroke for Undo (撤销). Switch to Safari, open the MouseGesture menu bar icon, and choose 配置“Safari”的手势. You can also pick a running app in settings or browse to an installed `.app`.
+
+Find **← Undo** in Safari’s effective gestures and assign Back (后退) as its app-specific action. Draw left in a Safari window to go back. Removing the override restores Undo in Safari.
+
+For a software-specific shortcut, record it under Custom (自定义) in that app’s configuration. Side buttons have their own per-app bindings and a Restore Global Binding (恢复全局绑定) control.
 
 ### Pause and back up
 

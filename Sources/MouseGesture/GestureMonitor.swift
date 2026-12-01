@@ -4,7 +4,7 @@ import GestureCore
 
 final class GestureMonitor {
     var onStatus: ((String) -> Void)?
-    var onRecognized: (([Direction], GestureTarget) -> Void)?
+    var onRecognized: ((ScopedGestureAction, GestureTarget) -> Void)?
     var suspended = false { didSet { mouseButtons.suspended = suspended } }
     let mouseButtons: MouseButtonMonitor
     private let preferences: Preferences
@@ -294,10 +294,10 @@ final class GestureMonitor {
                         self.postEvent(replay)
                     }
                 } else if let directions = current.recognize(minimumLength: self.preferences.minimumLength) {
-                    let needsWindow = self.preferences.customAction(for: directions, bundleID: target.bundleIdentifier) != nil
-                        || self.preferences.action(for: directions, bundleID: target.bundleIdentifier).requiresTargetWindow
-                    if !needsWindow {
-                        self.onRecognized?(directions, target.globalTarget)
+                    // Resolve once against the starting application, before asynchronous window lookup.
+                    let action = self.preferences.scopedAction(for: directions, bundleID: target.bundleIdentifier)
+                    if !action.requiresTargetWindow {
+                        self.onRecognized?(action, target.globalTarget)
                         return
                     }
                     self.lookupWork = self.lookupTarget(target) { [weak self] resolved in
@@ -313,7 +313,7 @@ final class GestureMonitor {
                             self.onStatus?("无法确认手势起点窗口，本次操作已取消")
                             return
                         }
-                        self.onRecognized?(directions, resolved)
+                        self.onRecognized?(action, resolved)
                     }
                 } else {
                     self.awaitingAction = false

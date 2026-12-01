@@ -10,8 +10,8 @@
     <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
     <key>CFBundleLocalizations</key><array><string>zh-Hans</string></array>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.3.2</string>
-    <key>CFBundleVersion</key><string>15</string>
+    <key>CFBundleShortVersionString</key><string>0.3.3</string>
+    <key>CFBundleVersion</key><string>16</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>SUFeedURL</key><string>https://github.com/black-lattice/MouseGesture/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key><string>pEk8u6pPKIZH88AlYyBjpSCzL3mI0B64PqdP5529rj8=</string>

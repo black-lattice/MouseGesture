@@ -8,6 +8,58 @@ struct ApplicationProfile: Codable {
     var mouseBindings: [String: MouseButtonBinding] = [:]
 }
 
+enum ScopedGestureAction: Equatable {
+    case builtIn(GestureAction)
+    case custom(CustomAction)
+
+    var title: String {
+        switch self {
+        case .builtIn(let action): return action.title
+        case .custom(let action): return action.name
+        }
+    }
+
+    var requiresTargetWindow: Bool {
+        switch self {
+        case .builtIn(let action): return action.requiresTargetWindow
+        case .custom: return true
+        }
+    }
+
+    func isAvailable(in bundleID: String?) -> Bool {
+        switch self {
+        case .builtIn(let action): return action.isAvailable(in: bundleID)
+        case .custom: return true
+        }
+    }
+}
+
+struct EffectiveGestureRule: Identifiable {
+    let pattern: String
+    let action: ScopedGestureAction
+    let isApplicationSpecific: Bool
+    let globalTitle: String?
+
+    var id: String { pattern }
+    var title: String { action.title }
+    var arrows: String { pattern.compactMap { Direction(rawValue: String($0))?.arrow }.joined(separator: " ") }
+}
+
+private extension ApplicationProfile {
+    // Older preferences can contain placeholders or repeated entries. Custom actions and
+    // the first entry of each kind keep the same priority as the original lookup.
+    func actionsByPattern(matching pattern: String?) -> [String: ScopedGestureAction] {
+        var result: [String: ScopedGestureAction] = [:]
+        for binding in bindings.reversed() where pattern == nil || binding.pattern == pattern {
+            result[binding.pattern] = .builtIn(binding.action)
+        }
+        for custom in customActions.reversed() where !custom.pattern.isEmpty && (pattern == nil || custom.pattern == pattern) {
+            result[custom.pattern] = .custom(custom)
+        }
+        return result
+    }
+}
+
 enum TrailColor: String, Codable, CaseIterable, Identifiable {
     case teal, blue, orange, pink, white
     var id: String { rawValue }
@@ -32,34 +84,41 @@ enum TrailColor: String, Codable, CaseIterable, Identifiable {
 }
 
 extension Preferences {
-    func resolvedProfile(for bundleID: String?) -> ApplicationProfile {
-        guard let bundleID, let local = profiles[bundleID] else { return globalProfile }
-        let overridden = Set(local.bindings.map(\.pattern) + local.customActions.map(\.pattern).filter { !$0.isEmpty })
-        return ApplicationProfile(
-            bindings: local.bindings + globalProfile.bindings.filter { !overridden.contains($0.pattern) },
-            shortcuts: globalProfile.shortcuts.merging(local.shortcuts) { _, new in new },
-            customActions: local.customActions.filter { !$0.pattern.isEmpty }
-                + globalProfile.customActions.filter { !overridden.contains($0.pattern) },
-            mouseBindings: globalProfile.mouseBindings.merging(local.mouseBindings) { _, new in new })
+    func effectiveGestureRules(for bundleID: String?, matching pattern: String? = nil) -> [EffectiveGestureRule] {
+        let global = globalProfile.actionsByPattern(matching: pattern)
+        let local = bundleID.flatMap { profiles[$0]?.actionsByPattern(matching: pattern) } ?? [:]
+        return Set(global.keys).union(local.keys).sorted().compactMap { pattern in
+            let override = local[pattern]
+            guard let action = override ?? global[pattern], action != .builtIn(.none) else { return nil }
+            let inherited = global[pattern]
+            return EffectiveGestureRule(pattern: pattern, action: action, isApplicationSpecific: override != nil,
+                                        globalTitle: override != nil && inherited != .builtIn(.none) ? inherited?.title : nil)
+        }
+    }
+
+    func scopedAction(for directions: [Direction], bundleID: String?) -> ScopedGestureAction {
+        guard !directions.isEmpty else { return .builtIn(.none) }
+        let pattern = directions.map(\.rawValue).joined()
+        return effectiveGestureRules(for: bundleID, matching: pattern).first?.action ?? .builtIn(.none)
     }
 
     func action(for directions: [Direction], bundleID: String?) -> GestureAction {
-        let pattern = directions.map(\.rawValue).joined()
-        return resolvedProfile(for: bundleID).bindings.first { $0.pattern == pattern }?.action ?? .none
+        guard case .builtIn(let action) = scopedAction(for: directions, bundleID: bundleID) else { return .none }
+        return action
     }
 
     func customAction(for directions: [Direction], bundleID: String?) -> CustomAction? {
-        guard !directions.isEmpty else { return nil }
-        let pattern = directions.map(\.rawValue).joined()
-        return resolvedProfile(for: bundleID).customActions.first { $0.pattern == pattern }
+        guard case .custom(let action) = scopedAction(for: directions, bundleID: bundleID) else { return nil }
+        return action
     }
 
     func title(for directions: [Direction], bundleID: String?) -> String {
-        customAction(for: directions, bundleID: bundleID)?.name ?? action(for: directions, bundleID: bundleID).title
+        scopedAction(for: directions, bundleID: bundleID).title
     }
 
     func shortcut(for action: GestureAction, bundleID: String?) -> KeyboardShortcut? {
-        resolvedProfile(for: bundleID).shortcuts[action.rawValue] ?? .standard(for: action)
+        bundleID.flatMap { profiles[$0]?.shortcuts[action.rawValue] }
+            ?? globalProfile.shortcuts[action.rawValue] ?? .standard(for: action)
     }
 
     func mouseBinding(for button: MouseButton, bundleID: String?) -> MouseButtonBinding {

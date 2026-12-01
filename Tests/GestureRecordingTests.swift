@@ -177,6 +177,19 @@ rows.ensureCustomDraft()
 expect(rows.customDrafts.count == 1 && rows.customDrafts[0].name.isEmpty, "删除所有自定义功能后恢复默认空白行")
 rows.removeCustomDraft(rows.customDrafts[0].id)
 expect(rows.customDrafts.count == 1 && rows.customDrafts[0].name.isEmpty, "没有自定义功能时仍保留一个空白入口")
+rows.customDrafts[0].name = "全局未保存"
+rows.recordGesture(.closeWindow)
+let previousStroke = rows.monitor.currentStrokeID
+rows.editProfile(for: "test.editor")
+expect(rows.preferences.editingBundleID == "test.editor" && rows.preferences.profiles["test.editor"] != nil,
+       "从当前应用进入设置会选中并创建其配置")
+expect(rows.gestureRecordingAction == nil && !rows.monitor.suspended && rows.monitor.currentStrokeID != previousStroke
+       && rows.customDrafts.count == 1 && rows.customDrafts[0].name.isEmpty, "切换应用取消旧录制并隔离草稿")
+rows.customDrafts[0].name = "应用未保存"
+rows.editProfile(for: "test.editor")
+expect(rows.customDrafts[0].name == "应用未保存", "重新选择当前应用保留已有草稿")
+rows.editProfile(for: nil)
+expect(rows.preferences.editingBundleID.isEmpty && rows.customDrafts[0].name.isEmpty, "返回全局配置后清除应用草稿")
 window.close()
 if failures.isEmpty { print("手势录制与状态测试通过：\(testCount) 项") }
 else { failures.forEach { print("失败：\($0)") }; exit(1) }

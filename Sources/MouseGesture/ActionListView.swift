@@ -16,7 +16,8 @@ struct ActionListView: View {
     private var actions: [GestureAction] {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return GestureAction.available.filter {
-            (category == nil || $0.category == category)
+            (preferences.editingBundleID.isEmpty || $0.isAvailable(in: preferences.editingBundleID))
+                && (category == nil || $0.category == category)
                 && (search.isEmpty || $0.title.localizedStandardContains(search) || $0.category.title.localizedStandardContains(search))
         }
     }
@@ -28,7 +29,17 @@ struct ActionListView: View {
         }
     }
 
+    private var inheritedArrows: [GestureAction: String] {
+        guard !preferences.editingBundleID.isEmpty else { return [:] }
+        var arrows: [GestureAction: [String]] = [:]
+        for rule in preferences.effectiveGestureRules(for: preferences.editingBundleID) where !rule.isApplicationSpecific {
+            if case let .builtIn(action) = rule.action { arrows[action, default: []].append(rule.arrows) }
+        }
+        return arrows.mapValues { $0.joined(separator: " / ") }
+    }
+
     var body: some View {
+        let inherited = inheritedArrows
         let actions = actions
         let customActions = customActions
         Section {
@@ -37,24 +48,28 @@ struct ActionListView: View {
             HStack {
                 Picker("分类", selection: $category) {
                     Text("全部功能").tag(Optional<ActionCategory>.none)
-                    ForEach(ActionCategory.allCases) { Text($0.title).tag(Optional($0)) }
+                    ForEach(ActionCategory.allCases.filter { category in
+                        category != .finder || preferences.editingBundleID.isEmpty || preferences.editingBundleID == "com.apple.finder"
+                    }) { Text($0.title).tag(Optional($0)) }
                 }.frame(maxWidth: 300)
                 Spacer()
                 Text("\(actions.count + customActions.count) 项功能").foregroundStyle(.secondary)
             }
-            Text("内置功能的快捷键仅供查看，点击手势可录制；需要其他快捷键时可添加自定义功能。尚未录制手势的功能不会触发。")
+            Text("选择功能后点击“录制手势”。需要应用自己的快捷键时，可在“自定义”中填写。")
                 .font(.callout).foregroundStyle(.secondary)
             if actions.isEmpty && customActions.isEmpty && state.customDraft == nil {
                 Text(category == .custom && query.isEmpty ? "还没有已保存的自定义功能，可在下方空白行填写。" : "没有匹配的功能，请更换关键词或分类。")
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("功能、快捷键与手势")
+            Text(preferences.editingBundleID.isEmpty ? "全局手势" : "为\(ApplicationIdentity.name(preferences.editingBundleID))配置手势")
         }
         .onChange(of: query) { _ in state.stopRecording() }
         .onChange(of: category) { _ in state.stopRecording() }
 
-        CustomActionsView(state: state, preferences: preferences, actions: customActions)
+        if category == .custom || (category == nil && (query.isEmpty || !customActions.isEmpty)) {
+            CustomActionsView(state: state, preferences: preferences, actions: customActions)
+        }
 
         ForEach(ActionCategory.allCases) { section in
             let matches = actions.filter { $0.category == section }
@@ -68,7 +83,7 @@ struct ActionListView: View {
                     }.font(.caption).foregroundStyle(.secondary)
                     ForEach(matches) { action in
                         VStack(alignment: .leading, spacing: 10) {
-                            actionRow(action)
+                            actionRow(action, inherited: inherited[action])
                             if state.gestureRecordingAction == action {
                                 GestureRecordingView(action: action, preferences: preferences) { state.stopRecording() }
                             }
@@ -83,13 +98,15 @@ struct ActionListView: View {
         }
     }
 
-    private func actionRow(_ action: GestureAction) -> some View {
+    private func actionRow(_ action: GestureAction, inherited: String?) -> some View {
         let gesture = preferences.gestures(for: action)
         return HStack(spacing: ActionRowLayout.spacing) {
-            Text(action.title).frame(maxWidth: .infinity, alignment: .leading)
-                .lineLimit(1).minimumScaleFactor(0.85).help(action.title)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(action.title).lineLimit(1).minimumScaleFactor(0.85).help(action.title)
+                if let inherited { Text("继承全局 \(inherited)").font(.caption).foregroundStyle(.secondary) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
             if action.usesShortcut {
-                Text(preferences.shortcut(for: action)?.label ?? "未设置")
+                Text(preferences.shortcut(for: action, bundleID: preferences.editingBundleID)?.label ?? "未设置")
                     .frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.vertical, 4)
                     .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))

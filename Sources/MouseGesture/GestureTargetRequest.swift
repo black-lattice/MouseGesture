@@ -4,9 +4,16 @@ import ApplicationServices
 // Capture WindowServer metadata without asking the target application's accessibility server.
 struct GestureTargetRequest {
     let pid: pid_t
+    let bundleIdentifier: String?
     let resolve: () -> GestureTarget?
+
+    init(pid: pid_t, bundleIdentifier: String? = nil, resolve: @escaping () -> GestureTarget?) {
+        self.pid = pid
+        self.bundleIdentifier = bundleIdentifier ?? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        self.resolve = resolve
+    }
+
     var globalTarget: GestureTarget { GestureTarget(pid: pid, window: nil) }
-    var bundleIdentifier: String? { NSRunningApplication(processIdentifier: pid)?.bundleIdentifier }
     private static let queue = DispatchQueue(label: "MouseGesture.targetLookup", qos: .userInitiated)
 
     static func lookup(_ request: Self, completion: @escaping (GestureTarget?) -> Void) -> DispatchWorkItem? {
