@@ -2,8 +2,12 @@ import AppKit
 import ApplicationServices
 import Combine
 
-enum SettingsPage {
-    case gestures, mouseButtons, general
+enum SettingsPage: String, CaseIterable {
+    case gestures = "手势"
+    case mouseButtons = "鼠标按键"
+    case trail = "轨迹与识别"
+    case configuration = "配置管理"
+    case general = "通用"
 }
 
 final class AppState: ObservableObject {

@@ -5,6 +5,7 @@ struct GestureRulesView: View {
     @ObservedObject var state: AppState
     @ObservedObject var preferences: Preferences
     @State private var showingCatalog = false
+    @State private var catalogCategory: ActionCategory? = .system
     @State private var selectedRule: EffectiveGestureRule?
 
     private var bundleID: String? {
@@ -21,7 +22,7 @@ struct GestureRulesView: View {
                     Label("返回已配置手势", systemImage: "chevron.left")
                 }
             }
-            ActionListView(state: state, preferences: preferences)
+            ActionListView(state: state, preferences: preferences, category: $catalogCategory)
         } else {
             let rules = preferences.effectiveGestureRules(for: bundleID).filter {
                 bundleID == nil || $0.action.isAvailable(in: bundleID)
@@ -72,6 +73,7 @@ struct GestureRulesView: View {
                     } else {
                         state.customDrafts.insert(draft, at: 0)
                     }
+                    catalogCategory = .custom
                     showingCatalog = true
                 }
             }

@@ -10,23 +10,13 @@ enum ActionRowLayout {
 struct ActionListView: View {
     @ObservedObject var state: AppState
     @ObservedObject var preferences: Preferences
+    @Binding var category: ActionCategory?
     @State private var query = ""
-    @State private var category: ActionCategory?
 
-    private var actions: [GestureAction] {
-        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return GestureAction.available.filter {
-            (preferences.editingBundleID.isEmpty || $0.isAvailable(in: preferences.editingBundleID))
-                && (category == nil || $0.category == category)
-                && (search.isEmpty || $0.title.localizedStandardContains(search) || $0.category.title.localizedStandardContains(search))
-        }
-    }
-    private var customActions: [CustomAction] {
-        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return preferences.customActions.filter {
-            (category == nil || category == .custom)
-                && (search.isEmpty || $0.name.localizedStandardContains(search) || ActionCategory.custom.title.localizedStandardContains(search))
-        }
+    /// 搜索覆盖所有可用分类，清空搜索后回到原来浏览的分类。
+    private func matches(_ title: String, in actionCategory: ActionCategory, search: String) -> Bool {
+        if search.isEmpty { return category == nil || category == actionCategory }
+        return title.localizedStandardContains(search) || actionCategory.title.localizedStandardContains(search)
     }
 
     private var inheritedArrows: [GestureAction: String] {
@@ -40,25 +30,33 @@ struct ActionListView: View {
 
     var body: some View {
         let inherited = inheritedArrows
-        let actions = actions
-        let customActions = customActions
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let actions = GestureAction.available.filter {
+            (preferences.editingBundleID.isEmpty || $0.isAvailable(in: preferences.editingBundleID))
+                && matches($0.title, in: $0.category, search: search)
+        }
+        let customActions = preferences.customActions.filter { matches($0.name, in: .custom, search: search) }
         Section {
-            TextField("搜索功能名称", text: $query)
-                .textFieldStyle(.roundedBorder).accessibilityLabel("搜索功能名称")
+            TextField("搜索所有分类中的功能", text: $query)
+                .textFieldStyle(.roundedBorder)
             HStack {
-                Picker("分类", selection: $category) {
-                    Text("全部功能").tag(Optional<ActionCategory>.none)
-                    ForEach(ActionCategory.allCases.filter { category in
-                        category != .finder || preferences.editingBundleID.isEmpty || preferences.editingBundleID == "com.apple.finder"
-                    }) { Text($0.title).tag(Optional($0)) }
-                }.frame(maxWidth: 300)
+                if search.isEmpty {
+                    Picker("分类", selection: $category) {
+                        Text("全部功能").tag(Optional<ActionCategory>.none)
+                        ForEach(ActionCategory.allCases.filter { category in
+                            category != .finder || preferences.editingBundleID.isEmpty || preferences.editingBundleID == "com.apple.finder"
+                        }) { Text($0.title).tag(Optional($0)) }
+                    }.frame(maxWidth: 300)
+                } else {
+                    Text("所有分类的搜索结果")
+                }
                 Spacer()
                 Text("\(actions.count + customActions.count) 项功能").foregroundStyle(.secondary)
             }
             Text("选择功能后点击“录制手势”。需要应用自己的快捷键时，可在“自定义”中填写。")
                 .font(.callout).foregroundStyle(.secondary)
             if actions.isEmpty && customActions.isEmpty && state.customDraft == nil {
-                Text(category == .custom && query.isEmpty ? "还没有已保存的自定义功能，可在下方空白行填写。" : "没有匹配的功能，请更换关键词或分类。")
+                Text(category == .custom && search.isEmpty ? "还没有已保存的自定义功能，可在下方空白行填写。" : "没有匹配的功能，请更换关键词。")
                     .foregroundStyle(.secondary)
             }
         } header: {
@@ -67,7 +65,7 @@ struct ActionListView: View {
         .onChange(of: query) { _ in state.stopRecording() }
         .onChange(of: category) { _ in state.stopRecording() }
 
-        if category == .custom || (category == nil && (query.isEmpty || !customActions.isEmpty)) {
+        if !customActions.isEmpty || (search.isEmpty && (category == nil || category == .custom)) {
             CustomActionsView(state: state, preferences: preferences, actions: customActions)
         }
 
