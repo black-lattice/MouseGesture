@@ -4,6 +4,7 @@ struct SettingsView: View {
     @ObservedObject var state: AppState
     @ObservedObject var preferences: Preferences
     @State private var confirmReset = false
+    @State private var shortcutCategory: ActionCategory?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -20,7 +21,14 @@ struct SettingsView: View {
                 switch state.settingsPage {
                 case .gestures:
                     ApplicationProfileView(state: state, preferences: preferences)
-                    GestureRulesView(state: state, preferences: preferences)
+                    GestureRulesView(state: state, preferences: preferences) { category in
+                        shortcutCategory = category
+                        state.settingsPage = .shortcuts
+                    }
+                    .id(preferences.editingBundleID)
+                case .shortcuts:
+                    ApplicationProfileView(state: state, preferences: preferences)
+                    ActionListView(state: state, preferences: preferences, category: $shortcutCategory)
                         .id(preferences.editingBundleID)
                 case .mouseButtons:
                     ApplicationProfileView(state: state, preferences: preferences)
@@ -40,7 +48,11 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .id(state.settingsPage)
         }
-        .onChange(of: state.settingsPage) { _ in state.stopRecording() }
+        .onChange(of: state.settingsPage) { page in
+            state.stopRecording()
+            if page != .shortcuts { shortcutCategory = nil }
+        }
+        .onChange(of: preferences.editingBundleID) { _ in shortcutCategory = nil }
         .onDisappear { state.stopRecording() }
     }
 

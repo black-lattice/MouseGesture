@@ -53,21 +53,17 @@ struct ActionListView: View {
                 Spacer()
                 Text("\(actions.count + customActions.count) 项功能").foregroundStyle(.secondary)
             }
-            Text("选择功能后点击“录制手势”。需要应用自己的快捷键时，可在“自定义”中填写。")
+            Text("点击功能旁的“录制手势”即可绑定。要输入其他快捷键，请选择“自定义功能”分类。")
                 .font(.callout).foregroundStyle(.secondary)
             if actions.isEmpty && customActions.isEmpty && state.customDraft == nil {
                 Text(category == .custom && search.isEmpty ? "还没有已保存的自定义功能，可在下方空白行填写。" : "没有匹配的功能，请更换关键词。")
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text(preferences.editingBundleID.isEmpty ? "全局手势" : "为\(ApplicationIdentity.name(preferences.editingBundleID))配置手势")
+            Text("功能、快捷键与手势")
         }
         .onChange(of: query) { _ in state.stopRecording() }
         .onChange(of: category) { _ in state.stopRecording() }
-
-        if !customActions.isEmpty || (search.isEmpty && (category == nil || category == .custom)) {
-            CustomActionsView(state: state, preferences: preferences, actions: customActions)
-        }
 
         ForEach(ActionCategory.allCases) { section in
             let matches = actions.filter { $0.category == section }
@@ -94,6 +90,10 @@ struct ActionListView: View {
                 }
             }
         }
+
+        if !customActions.isEmpty || (search.isEmpty && (category == nil || category == .custom)) {
+            CustomActionsView(state: state, preferences: preferences, actions: customActions)
+        }
     }
 
     private func actionRow(_ action: GestureAction, inherited: String?) -> some View {
@@ -104,12 +104,14 @@ struct ActionListView: View {
                 if let inherited { Text("继承全局 \(inherited)").font(.caption).foregroundStyle(.secondary) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if action.usesShortcut {
-                Text(preferences.shortcut(for: action, bundleID: preferences.editingBundleID)?.label ?? "未设置")
+                let shortcut = preferences.shortcut(for: action, bundleID: preferences.editingBundleID)?.label ?? "未设置"
+                Text(shortcut)
                     .frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.vertical, 4)
                     .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
                     .frame(width: ActionRowLayout.shortcutWidth)
                     .accessibilityLabel("\(action.title)快捷键，只读")
+                    .accessibilityValue(shortcut)
                     .help("内置功能快捷键不可修改；需要其他组合时可添加自定义功能")
             } else {
                 Text(action.isWindowLayout ? "窗口布局" : "窗口关闭按钮").font(.callout).foregroundStyle(.secondary)

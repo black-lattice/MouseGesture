@@ -4,8 +4,7 @@ import SwiftUI
 struct GestureRulesView: View {
     @ObservedObject var state: AppState
     @ObservedObject var preferences: Preferences
-    @State private var showingCatalog = false
-    @State private var catalogCategory: ActionCategory? = .system
+    let openShortcuts: (ActionCategory?) -> Void
     @State private var selectedRule: EffectiveGestureRule?
 
     private var bundleID: String? {
@@ -13,69 +12,56 @@ struct GestureRulesView: View {
     }
 
     var body: some View {
-        if showingCatalog {
-            Section {
-                Button {
-                    state.stopRecording()
-                    showingCatalog = false
-                } label: {
-                    Label("返回已配置手势", systemImage: "chevron.left")
-                }
+        let rules = preferences.effectiveGestureRules(for: bundleID).filter {
+            bundleID == nil || $0.action.isAvailable(in: bundleID)
+        }
+        Section {
+            HStack {
+                Text("已配置手势").font(.headline)
+                Spacer()
+                Button("录制或编辑手势…") { openShortcuts(nil) }
+                    .buttonStyle(.borderedProminent)
             }
-            ActionListView(state: state, preferences: preferences, category: $catalogCategory)
-        } else {
-            let rules = preferences.effectiveGestureRules(for: bundleID).filter {
-                bundleID == nil || $0.action.isAvailable(in: bundleID)
+            if rules.isEmpty {
+                Text("尚未配置手势。点击“录制或编辑手势”选择功能，或录入应用自己的快捷键。")
+                    .foregroundStyle(.secondary)
             }
-            Section {
-                HStack {
-                    Text("已配置手势").font(.headline)
+            ForEach(rules) { rule in
+                HStack(spacing: 16) {
+                    Text(rule.arrows)
+                        .font(.system(.title3, design: .monospaced))
+                        .frame(width: 98, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(rule.title)
+                        if bundleID != nil {
+                            Text(sourceDescription(rule)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     Spacer()
-                    Button("录制或编辑手势…") { showingCatalog = true }
-                        .buttonStyle(.borderedProminent)
-                }
-                if rules.isEmpty {
-                    Text("尚未配置手势。点击“录制或编辑手势”选择功能，或录入应用自己的快捷键。")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(rules) { rule in
-                    HStack(spacing: 16) {
-                        Text(rule.arrows)
-                            .font(.system(.title3, design: .monospaced))
-                            .frame(width: 98, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(rule.title)
-                            if bundleID != nil {
-                                Text(sourceDescription(rule)).font(.caption).foregroundStyle(.secondary)
-                            }
+                    if rule.isApplicationSpecific {
+                        Button(rule.globalTitle == nil ? "移除专属手势" : "恢复全局") {
+                            state.stopRecording()
+                            preferences.clearGesture(pattern: rule.pattern)
                         }
-                        Spacer()
-                        if rule.isApplicationSpecific {
-                            Button(rule.globalTitle == nil ? "移除专属手势" : "恢复全局") {
-                                state.stopRecording()
-                                preferences.clearGesture(pattern: rule.pattern)
-                            }
-                        } else if bundleID != nil {
-                            Button("指定专属动作…") { selectedRule = rule }
-                                .accessibilityLabel("为手势\(rule.arrows)指定专属动作")
-                        }
+                    } else if bundleID != nil {
+                        Button("指定专属动作…") { selectedRule = rule }
+                            .accessibilityLabel("为手势\(rule.arrows)指定专属动作")
                     }
                 }
             }
-            .sheet(item: $selectedRule) { rule in
-                GestureOverrideView(rule: rule, preferences: preferences) {
-                    var draft = CustomActionDraft()
-                    draft.directions = rule.pattern.compactMap { Direction(rawValue: String($0)) }
-                    if let empty = state.draftModels.first(where: { model in
-                        model.value.name.isEmpty && model.value.shortcut == nil && model.value.directions.isEmpty
-                    }) {
-                        empty.value.directions = draft.directions
-                    } else {
-                        state.customDrafts.insert(draft, at: 0)
-                    }
-                    catalogCategory = .custom
-                    showingCatalog = true
+        }
+        .sheet(item: $selectedRule) { rule in
+            GestureOverrideView(rule: rule, preferences: preferences) {
+                var draft = CustomActionDraft()
+                draft.directions = rule.pattern.compactMap { Direction(rawValue: String($0)) }
+                if let empty = state.draftModels.first(where: { model in
+                    model.value.name.isEmpty && model.value.shortcut == nil && model.value.directions.isEmpty
+                }) {
+                    empty.value.directions = draft.directions
+                } else {
+                    state.customDrafts.insert(draft, at: 0)
                 }
+                openShortcuts(.custom)
             }
         }
     }

@@ -4,6 +4,7 @@ import Combine
 
 enum SettingsPage: String, CaseIterable {
     case gestures = "手势"
+    case shortcuts = "系统快捷键"
     case mouseButtons = "鼠标按键"
     case trail = "轨迹与识别"
     case configuration = "配置管理"

@@ -20,7 +20,9 @@ A live trail follows your gesture, and pausing shows the matching action. Releas
 
 ### Settings
 
-Gesture settings show the actions available in the selected app and which ones it inherits from the global configuration.
+Open the System Shortcuts (系统快捷键) tab at the top of Settings. It opens to All Actions (全部功能) by default. The global configuration includes 65 built-in actions. Of these, 59 have default keyboard shortcuts and six close or arrange windows directly.
+
+The Gestures (手势) tab shows the gestures available in the selected app and which ones it inherits from the global configuration. Choose Record or Edit Gestures (录制或编辑手势) to open the same shortcut catalog.
 
 <img src="docs/screenshots/settings.png" alt="Safari gesture settings showing app-specific actions and gestures inherited from the global configuration" width="840">
 
@@ -61,7 +63,7 @@ macOS may block builds without Apple notarization. After verifying the source, a
 
 ## Record your first gesture
 
-1. Open the Gestures (手势) settings page, choose Record or Edit Gestures (录制或编辑手势), and search for an action such as Show Desktop.
+1. Open the System Shortcuts (系统快捷键) tab and search for `显示桌面` (Show Desktop). Its row shows the default shortcut, F11.
 2. Choose Record Gesture (录制手势) on that row and draw in the recording area while holding the drawing button.
 3. Release to preview the result, then choose Save Gesture (保存手势). If the path conflicts with another binding, draw another path or clear the original binding first.
 4. Return to a window you normally use, draw the same path while holding the drawing button, and release to perform the action.
@@ -72,7 +74,7 @@ The right button is the default drawing button. Change it to the middle or a sid
 
 ### Software shortcuts and mouse buttons
 
-Use `+` in Custom (自定义), enter an action name, record a shortcut and gesture, then save. For example, bind a running app's play/pause shortcut. The name identifies the configuration; it does not launch software.
+In System Shortcuts (系统快捷键), select the Custom Actions (自定义功能) category and click `+`. Enter an action name, record a shortcut and gesture, then save. For example, bind a running app's play/pause shortcut. The name identifies the configuration; it does not launch software.
 
 In Mouse Buttons (鼠标按键), record shortcuts for the middle or side buttons. A binding replaces that button's native click action; clearing it restores the original behavior. If a side button is not recognized correctly, use Detect Button (识别按键) and press the physical button.
 
